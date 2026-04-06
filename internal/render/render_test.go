@@ -73,6 +73,42 @@ func TestRenderGitHubStyleBlocks(t *testing.T) {
 	}
 }
 
+func TestRenderUsesCustomHeadingHierarchy(t *testing.T) {
+	t.Cleanup(resetRenderHooks)
+	hasDarkBackground = func() bool { return true }
+
+	markdown := strings.Join([]string{
+		"# Title",
+		"",
+		"## Section",
+		"",
+		"### Detail",
+		"",
+		"#### Minor",
+	}, "\n")
+
+	rendered, err := Render(markdown, 80)
+	if err != nil {
+		t.Fatalf("Render returned error: %v", err)
+	}
+
+	plain := stripANSI(rendered)
+	if strings.Contains(plain, "# Title") || strings.Contains(plain, "## Section") || strings.Contains(plain, "### Detail") {
+		t.Fatalf("rendered headings still contain markdown markers: %q", plain)
+	}
+	if !strings.Contains(plain, "Title\n=====") {
+		t.Fatalf("rendered output missing H1 underline: %q", plain)
+	}
+	if !strings.Contains(plain, "Section\n-------") {
+		t.Fatalf("rendered output missing H2 underline: %q", plain)
+	}
+	for _, want := range []string{"Detail", "Minor"} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("rendered output missing %q: %q", want, plain)
+		}
+	}
+}
+
 func TestRenderHighlightsFencedCode(t *testing.T) {
 	t.Cleanup(resetRenderHooks)
 	hasDarkBackground = func() bool { return true }
@@ -114,8 +150,4 @@ func resetRenderHooks() {
 	getSize = term.GetSize
 	hasDarkBackground = termenv.HasDarkBackground
 	lookupEnv = os.LookupEnv
-}
-
-func stripANSI(value string) string {
-	return sgrSequence.ReplaceAllString(value, "")
 }
